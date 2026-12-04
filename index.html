@@ -248,7 +248,7 @@ function record(){if(busy||!photo)return;busy=true;$('#go').disabled=true;$('#go
 /* ---------- ACCESO DE CHEF ---------- */
 function fail(e){var m=String(e&&e.message||e);if(/CLAVE/.test(m)){clave='';chef=null;msg(m.replace(/.*CLAVE:\s*/,''));go(view)}else msg('No se pudo completar: '+m)}
 $('#clave').addEventListener('keydown',function(e){if(e.key==='Enter')$('#loginOk').click()});
-$('#loginOk').onclick=function(){var c=$('#clave').value;run('login',c,unit).then(function(r){clave=c;chef=r;$('#clave').value='';msg('');go(view)}).catch(function(e){$('#clave').value='';fail(e)})};
+$('#loginOk').onclick=function(){var c=$('#clave').value;run('login',c,ud()).then(function(r){clave=c;chef=r;$('#clave').value='';msg('');go(view)}).catch(function(e){$('#clave').value='';fail(e)})};
 
 /* ---------- PANEL DEL DÍA ---------- */
 function cell(m){return m?(m.foto?'<a href="'+esc(m.foto)+'" target="_blank" rel="noopener">Foto</a> ':'')+esc(m.hora)+(m.dist?'<div class="note">a '+esc(m.dist)+' m</div>':''):'—'}
