@@ -177,6 +177,7 @@ var $=function(s){return document.querySelector(s)};
 var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 function run(fn){var a=[].slice.call(arguments,1);if(!API_URL)return Promise.reject(new Error('Falta configurar la liga /exec en config.js'));return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:a})}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error);return j.data})}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return ''}}
+if(FIJA&&!DFIJO)DFIJO='cocina';   /* liga de unidad sin &d=piso = tablet de cocina */
 var dep=DFIJO||store('ilios-dep')||'cocina';
 function ud(){return unit+(dep==='piso'?'|piso':'')}
 var U={},geo=null,loc=null,unit=FIJA||store('ilios-unit'),code='',emp=null,photo=null,stream=null,clave='',chef=null,view='checar',busy=false,rol=null;
