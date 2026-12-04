@@ -284,7 +284,7 @@ function drawRol(){if(!rol)return;var errs=[];
 $('#rolBody').addEventListener('change',function(e){var t=e.target,r=t.getAttribute('data-r');if(r==null)return;var em=rol.emps[+r];if(t.getAttribute('data-k'))em[t.getAttribute('data-k')]=t.value;else em.d[+t.getAttribute('data-d')]=normCell(t.value);drawRol()});
 $('#rolBody').addEventListener('click',function(e){var d=e.target.getAttribute('data-del');if(d!=null){rol.emps.splice(+d,1);drawRol()}});
 function loadRol(){$('#rolBody').innerHTML='<tr><td colspan="13">Cargando…</td></tr>';
- run('getRol',ud(),lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
+ run('getRol',ud(),lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){r.emps=r.emps.filter(function(e){return !/^PRUEBA/i.test(e.n||'')});rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
 $('#rolLoad').onclick=loadRol;$('#rolLunes').onchange=loadRol;
 $('#rolAdd').onclick=function(){run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used))+1;rol.emps.push({c:String(n),n:'',p:'',a:'',d:['','','','','','','']});drawRol()}).catch(fail)};
 $('#rolPasteBtn').onclick=function(){$('#pasteBox').classList.toggle('hide')};
