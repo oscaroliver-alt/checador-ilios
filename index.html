@@ -99,7 +99,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
 <header><div class="hin">
   <div class="brand"><small id="uLabel" style="border:0;padding:0;font-size:16px;color:var(--ink);font-weight:600">Reloj checador</small></div>
   <nav>
-    <select id="unit" aria-label="Unidad"></select>
+    <select id="unit" aria-label="Unidad"></select><select id="dep" aria-label="Departamento"><option value="cocina">Cocina</option><option value="piso">Piso</option></select>
     <button class="tab on" data-v="checar">Checar</button>
     <button class="tab" data-v="hoy">Panel del día</button>
     <button class="tab" data-v="semana">Semana</button>
@@ -172,10 +172,13 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
 (function(){
 var API_URL=window.CHECADOR_API||'';
 var FIJA=((location.search.match(/[?&]u=(\w+)/)||[])[1])||'';
+var DFIJO=((location.search.match(/[?&]d=(piso|cocina)/i)||[])[1]||'').toLowerCase();
 var $=function(s){return document.querySelector(s)};
 var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 function run(fn){var a=[].slice.call(arguments,1);if(!API_URL)return Promise.reject(new Error('Falta configurar la liga /exec en config.js'));return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:a})}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error);return j.data})}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return ''}}
+var dep=DFIJO||store('ilios-dep')||'cocina';
+function ud(){return unit+(dep==='piso'?'|piso':'')}
 var U={},geo=null,loc=null,unit=FIJA||store('ilios-unit'),code='',emp=null,photo=null,stream=null,clave='',chef=null,view='checar',busy=false,rol=null;
 var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],MAXD={diurna:8,mixta:7.5,nocturna:7};
 function pad2(n){return (n<10?'0':'')+n}
@@ -199,7 +202,7 @@ function reset(){stopCam();code='';emp=null;photo=null;geo=null;loc=null;drawCod
 function lookup(){
  if(!unit){msg('Elige la unidad antes de checar.');return}if(code.length!==4)return;
  $('#who').innerHTML='<p class="sub">Buscando…</p>';
- run('buscar',unit,code).then(function(r){
+ run('buscar',ud(),code).then(function(r){
   if(!r.ok){$('#who').innerHTML='<h2>Código no encontrado</h2><p class="sub">'+esc(r.msg)+'</p>';code='';drawCode();return}
   emp=r.emp;loc=r.ubicacion;var s=r.horario;
   if(r.tipo==='cerrado'){$('#who').innerHTML='<h2>'+esc(emp.n)+'</h2><p class="sub">Ya registraste entrada ('+esc(r.entrada)+') y salida ('+esc(r.salida)+') hoy.</p><div class="act"><button class="btn" id="cancel">Listo</button></div>';$('#cancel').onclick=reset;return}
@@ -237,7 +240,7 @@ function getGeo(){
  },function(){geo=null;geoMsg(loc?'Activa la ubicación (GPS) y permite que el checador la use: sin ubicación no se puede checar':'Sin permiso de ubicación',loc?'bad':'warn');canGo()},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 function record(){if(busy||!photo)return;busy=true;$('#go').disabled=true;$('#go').textContent='Guardando…';
- run('registrar',unit,emp.c,photo,geo?{lat:geo.lat,lng:geo.lng,acc:geo.acc}:null).then(function(r){busy=false;
+ run('registrar',ud(),emp.c,photo,geo?{lat:geo.lat,lng:geo.lng,acc:geo.acc}:null).then(function(r){busy=false;
   if(!r.ok){$('#who').insertAdjacentHTML('beforeend','<p class="st bad">'+esc(r.msg)+'</p>');return}
   $('#who').innerHTML='<div class="res"><span class="st '+esc(r.nivel)+'">'+esc(r.estado)+'</span><div class="big">'+(r.tipo==='entrada'?'Entrada':'Salida')+' '+esc(r.hora)+'</div><div class="sub">'+esc(r.nombre)+'</div></div>';setTimeout(reset,5000);
  }).catch(function(e){busy=false;$('#who').insertAdjacentHTML('beforeend','<p class="st bad">No se pudo guardar: '+esc(String(e&&e.message||'intenta de nuevo'))+'</p>');$('#go').disabled=false;$('#go').textContent='Reintentar'})}
@@ -250,8 +253,8 @@ $('#loginOk').onclick=function(){var c=$('#clave').value;run('login',c,unit).the
 /* ---------- PANEL DEL DÍA ---------- */
 function cell(m){return m?(m.foto?'<a href="'+esc(m.foto)+'" target="_blank" rel="noopener">Foto</a> ':'')+esc(m.hora)+(m.dist?'<div class="note">a '+esc(m.dist)+' m</div>':''):'—'}
 function loadHoy(){$('#hoyBody').innerHTML='<tr><td colspan="5">Cargando…</td></tr>';
- run('estadoSistema',unit,clave).then(function(s){$('#sys').textContent='Ubicación de la unidad: '+s.ubicacion+' · resumen a: '+s.destino+' · rol de esta semana: '+(s.rolActual==='rol'?'subido':'horario base')+' · siguiente semana: '+(s.rolSiguiente==='rol'?'subido':'pendiente')+' · envío a RH '+(s.envioProgramado?'programado':'NO programado')+' · último: '+s.ultimoEnvio}).catch(function(){});
- run('panelDia',unit,$('#dia').value,clave).then(function(rows){var p=0,en=0,re=0,fa=0;
+ run('estadoSistema',ud(),clave).then(function(s){$('#sys').textContent='Ubicación de la unidad: '+s.ubicacion+' · resumen a: '+s.destino+' · rol de esta semana: '+(s.rolActual==='rol'?'subido':'horario base')+' · siguiente semana: '+(s.rolSiguiente==='rol'?'subido':'pendiente')+' · envío a RH '+(s.envioProgramado?'programado':'NO programado')+' · último: '+s.ultimoEnvio}).catch(function(){});
+ run('panelDia',ud(),$('#dia').value,clave).then(function(rows){var p=0,en=0,re=0,fa=0;
   $('#hoyBody').innerHTML=rows.map(function(r){if(r.prog)p++;if(r.entrada&&!r.salida)en++;if(r.entrada&&/Retardo/.test(r.entrada.estado))re++;if(r.estado==='Sin checada de entrada')fa++;
    return '<tr><td><b>'+esc(r.n)+'</b><div class="note">'+esc(r.p)+' · '+esc(r.c)+'</div></td><td class="n">'+esc(r.horario||'—')+(r.aut?'<div class="note">+'+r.aut+' h autorizadas</div>':'')+'</td><td>'+cell(r.entrada)+'</td><td>'+cell(r.salida)+'</td><td><span class="st '+esc(r.nivel)+'">'+esc(r.estado)+'</span></td></tr>'}).join('')||'<tr><td colspan="5">Sin rol cargado.</td></tr>';
   $('#kpis').innerHTML=[['Programados',p],['En turno ahora',en],['Retardos',re],['Sin checada',fa]].map(function(a){return '<div class="kpi"><span class="note">'+a[0]+'</span><b>'+a[1]+'</b></div>'}).join('');
@@ -259,7 +262,7 @@ function loadHoy(){$('#hoyBody').innerHTML='<tr><td colspan="5">Cargando…</td>
 
 /* ---------- SEMANA ---------- */
 function loadSem(){$('#semBody').innerHTML='<tr><td colspan="6">Cargando…</td></tr>';
- run('panelSemana',unit,$('#lunes').value,clave).then(function(rows){
+ run('panelSemana',ud(),$('#lunes').value,clave).then(function(rows){
   $('#semBody').innerHTML=rows.map(function(r){return '<tr><td><b>'+esc(r.n)+'</b><div class="note">'+esc(r.p)+'</div></td><td class="n">'+r.ord+' / '+r.topeOrd+' h</td><td class="n">'+r.ext+' / '+r.topeExt+' h</td><td class="n">'+r.trab+' h</td><td class="n">'+r.ret+' / '+r.faltas+'</td><td>'+(r.alertas?'<span class="st bad">'+esc(r.alertas)+'</span>':'<span class="note">—</span>')+'</td></tr>'}).join('');
  }).catch(fail)}
 
@@ -280,24 +283,24 @@ function drawRol(){if(!rol)return;var errs=[];
 $('#rolBody').addEventListener('change',function(e){var t=e.target,r=t.getAttribute('data-r');if(r==null)return;var em=rol.emps[+r];if(t.getAttribute('data-k'))em[t.getAttribute('data-k')]=t.value;else em.d[+t.getAttribute('data-d')]=normCell(t.value);drawRol()});
 $('#rolBody').addEventListener('click',function(e){var d=e.target.getAttribute('data-del');if(d!=null){rol.emps.splice(+d,1);drawRol()}});
 function loadRol(){$('#rolBody').innerHTML='<tr><td colspan="13">Cargando…</td></tr>';
- run('getRol',unit,lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
+ run('getRol',ud(),lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
 $('#rolLoad').onclick=loadRol;$('#rolLunes').onchange=loadRol;
-$('#rolAdd').onclick=function(){run('siguienteCodigo',unit,clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used))+1;rol.emps.push({c:String(n),n:'',p:'',a:'',d:['','','','','','','']});drawRol()}).catch(fail)};
+$('#rolAdd').onclick=function(){run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used))+1;rol.emps.push({c:String(n),n:'',p:'',a:'',d:['','','','','','','']});drawRol()}).catch(fail)};
 $('#rolPasteBtn').onclick=function(){$('#pasteBox').classList.toggle('hide')};
 $('#pasteApply').onclick=function(){var lines=$('#pasteTxt').value.split(/\r?\n/).filter(function(l){return l.trim()}),ok=0,miss=[];
  lines.forEach(function(l){var c=l.split('\t');var key=String(c[0]).trim().toUpperCase();var em=rol.emps.filter(function(e){return e.c===key||e.n.toUpperCase()===key})[0];if(!em){miss.push(c[0]);return}var d=c.slice(-7);if(d.length<7){miss.push(c[0]);return}em.d=d.map(normCell);ok++});
  drawRol();msg(ok+' filas aplicadas'+(miss.length?'. No reconocidas: '+miss.join(', '):'')+'. Revisa y guarda.')};
 $('#rolSave').onclick=function(){$('#rolSave').disabled=true;$('#rolSave').textContent='Guardando…';
- run('guardarRol',unit,rol.lunes,rol.emps,clave).then(function(r){$('#rolSave').textContent='Guardar rol';if(!r.ok){$('#rolErr').innerHTML=r.errores.map(esc).join('<br>');return}msg(r.msg);loadRol()}).catch(function(e){$('#rolSave').textContent='Guardar rol';$('#rolSave').disabled=false;fail(e)})};
+ run('guardarRol',ud(),rol.lunes,rol.emps,clave).then(function(r){$('#rolSave').textContent='Guardar rol';if(!r.ok){$('#rolErr').innerHTML=r.errores.map(esc).join('<br>');return}msg(r.msg);loadRol()}).catch(function(e){$('#rolSave').textContent='Guardar rol';$('#rolSave').disabled=false;fail(e)})};
 
 /* ---------- HORAS EXTRA ---------- */
-function loadExtraList(){run('getRol',unit,$('#exFecha').value||hoy(),clave).then(function(r){$('#exEmp').innerHTML='<option value="">Elige…</option>'+r.emps.map(function(e){return '<option value="'+esc(e.c)+'">'+esc(e.n)+' · '+esc(e.c)+'</option>'}).join('');$('#exCount').innerHTML='<h3>Contador de la semana</h3><p class="sub">Elige un colaborador.</p>'}).catch(fail)}
-function loadCount(){var c=$('#exEmp').value;if(!c)return;run('getExtra',unit,c,$('#exFecha').value,clave).then(function(k){var pct=Math.min(100,k.usadas/k.tope*100);
+function loadExtraList(){run('getRol',ud(),$('#exFecha').value||hoy(),clave).then(function(r){$('#exEmp').innerHTML='<option value="">Elige…</option>'+r.emps.map(function(e){return '<option value="'+esc(e.c)+'">'+esc(e.n)+' · '+esc(e.c)+'</option>'}).join('');$('#exCount').innerHTML='<h3>Contador de la semana</h3><p class="sub">Elige un colaborador.</p>'}).catch(fail)}
+function loadCount(){var c=$('#exEmp').value;if(!c)return;run('getExtra',ud(),c,$('#exFecha').value,clave).then(function(k){var pct=Math.min(100,k.usadas/k.tope*100);
  $('#exCount').innerHTML='<h3>'+esc(k.nombre)+' · semana del '+esc(k.lunes)+'</h3><div style="font-family:Marcellus,serif;font-size:44px;line-height:1">'+k.usadas+' <span style="font-size:22px;color:var(--mut)">de '+k.tope+' h</span></div><div class="meter" style="margin:10px 0"><i style="width:'+pct+'%;background:'+(pct>=100?'var(--bad)':'var(--gold)')+'"></i></div>'+
   '<p class="sub">Disponibles: <b>'+k.disponibles+' h</b> · del rol: '+k.rol+' h</p>'+(k.autorizadas.length?'<div class="tw"><table><thead><tr><th>Fecha</th><th>Horas</th><th>Motivo</th><th>Autorizó</th></tr></thead><tbody>'+k.autorizadas.map(function(a){return '<tr><td>'+esc(a.fecha)+'</td><td class="n">'+a.h+'</td><td>'+esc(a.motivo)+'</td><td>'+esc(a.chef)+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="note">Sin horas extra autorizadas esta semana.</p>');
  $('#exHoras').max=k.disponibles;$('#exOk').disabled=k.disponibles<=0}).catch(fail)}
 $('#exEmp').onchange=loadCount;$('#exFecha').onchange=function(){loadExtraList()};
-$('#exOk').onclick=function(){$('#exOk').disabled=true;run('autorizarExtra',unit,$('#exEmp').value,$('#exFecha').value,$('#exHoras').value,$('#exMotivo').value.trim(),clave).then(function(r){$('#exMsg').textContent=r.msg;$('#exMsg').style.color=r.ok?'var(--ok)':'var(--bad)';$('#exOk').disabled=false;if(r.ok){$('#exMotivo').value='';loadCount()}}).catch(function(e){$('#exOk').disabled=false;fail(e)})};
+$('#exOk').onclick=function(){$('#exOk').disabled=true;run('autorizarExtra',ud(),$('#exEmp').value,$('#exFecha').value,$('#exHoras').value,$('#exMotivo').value.trim(),clave).then(function(r){$('#exMsg').textContent=r.msg;$('#exMsg').style.color=r.ok?'var(--ok)':'var(--bad)';$('#exOk').disabled=false;if(r.ok){$('#exMotivo').value='';loadCount()}}).catch(function(e){$('#exOk').disabled=false;fail(e)})};
 
 /* ---------- NAVEGACIÓN ---------- */
 function go(v){view=v;stopCam();[].forEach.call(document.querySelectorAll('.tab'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===v)});
@@ -314,10 +317,12 @@ function dowNow(){var d=new Date(hoy()+'T12:00:00Z');return (d.getUTCDay()+6)%7}
 [].forEach.call(document.querySelectorAll('.tab'),function(b){b.onclick=function(){go(b.getAttribute('data-v'))}});
 $('#refHoy').onclick=loadHoy;
 $('#fijar').onclick=function(){if(!navigator.geolocation){msg('Esta tablet no tiene ubicación.');return}msg('Tomando la ubicación… quédate dentro de la cocina.');
- navigator.geolocation.getCurrentPosition(function(p){run('fijarUbicacion',unit,p.coords.latitude,p.coords.longitude,p.coords.accuracy,clave).then(function(r){msg(r.msg);loadHoy()}).catch(fail)},
+ navigator.geolocation.getCurrentPosition(function(p){run('fijarUbicacion',ud(),p.coords.latitude,p.coords.longitude,p.coords.accuracy,clave).then(function(r){msg(r.msg);loadHoy()}).catch(fail)},
  function(){msg('No se pudo leer la ubicación: activa el GPS y permite el acceso a la ubicación.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0})};$('#dia').onchange=loadHoy;$('#refSem').onclick=loadSem;$('#lunes').onchange=loadSem;
 $('#unit').onchange=function(e){unit=e.target.value;store('ilios-unit',unit);clave='';chef=null;msg('');setLabel();tick();go('checar')};
-function setLabel(){$('#uLabel').textContent=U[unit]?U[unit].nombre:'Reloj checador'}
+function setLabel(){$('#uLabel').textContent=U[unit]?U[unit].nombre+' · '+(dep==='piso'?'Piso':'Cocina'):'Reloj checador'}
+$('#dep').value=dep;if(DFIJO)$('#dep').classList.add('hide');
+$('#dep').onchange=function(e){dep=e.target.value;store('ilios-dep',dep);clave='';chef=null;msg('');setLabel();go('checar')};
 run('getUnidades').then(function(us){us.forEach(function(u){U[u.id]=u});
  $('#unit').innerHTML='<option value="">Elige unidad</option>'+us.map(function(u){return '<option value="'+esc(u.id)+'">'+esc(u.nombre)+'</option>'}).join('');
  $('#unit').value=unit;if(FIJA){$('#unit').classList.add('hide')}setLabel();tick()});
