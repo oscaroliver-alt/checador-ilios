@@ -124,7 +124,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
   </section>
 
   <section id="v-login" class="hide"><div class="card" style="max-width:380px;margin:30px auto;text-align:center">
-    <h2 style="font-size:26px">Clave de chef</h2><p class="sub">Tu clave de 4 dígitos para ver paneles, subir el rol o autorizar horas extra.</p>
+    <h2 style="font-size:26px" id="claveT">Clave de chef</h2><p class="sub">Tu clave de 4 dígitos para ver paneles, subir el rol o autorizar horas extra.</p>
     <input type="password" id="clave" inputmode="numeric" maxlength="6" autocomplete="off" style="width:100%;text-align:center;margin-bottom:10px">
     <button class="btn pri" id="loginOk" style="width:100%">Entrar</button>
   </div></section>
@@ -307,7 +307,7 @@ function go(v){view=v;stopCam();[].forEach.call(document.querySelectorAll('.tab'
  ['checar','login','hoy','semana','rol','extra'].forEach(function(x){$('#v-'+x).classList.add('hide')});
  if(v==='checar'){$('#v-checar').classList.remove('hide');reset();return}
  if(!unit){msg('Elige una unidad.');return}
- if(!clave){$('#v-login').classList.remove('hide');$('#clave').focus();return}
+ if(!clave){$('#claveT').textContent=dep==='piso'?'Clave de gerente':'Clave de chef';$('#v-login').classList.remove('hide');$('#clave').focus();return}
  $('#v-'+v).classList.remove('hide');
  if(v==='hoy'){if(!$('#dia').value)$('#dia').value=hoy();loadHoy()}
  if(v==='semana'){if(!$('#lunes').value)$('#lunes').value=lunesDe(hoy());loadSem()}
