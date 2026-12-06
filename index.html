@@ -109,6 +109,18 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
 </div></header>
 <main>
   <div id="msg" class="alert hide"></div>
+  <details id="recPiso" class="card hide" open style="margin-bottom:14px;border-color:#c9a45c"><summary style="cursor:pointer;font-weight:600">Recordatorio para gerentes · rol de piso</summary>
+   <ul style="margin:10px 0 0;padding-left:20px;line-height:1.55;font-size:15px">
+    <li><b>Formato:</b> 18:00-01:00 · con extra al final: <b>18:00-02:00 +1</b> · DESCANSO, VAC, INC o vacío. Acepta 24:00 o 00:00 como medianoche.</li>
+    <li><b>Máximo por día (ley):</b> diurna 8 h · mixta 7.5 h · <b>nocturna 7 h</b>. Es nocturna si 3.5 h o más caen entre 20:00 y 06:00. Ej.: 16:00-24:00 y 18:00-02:00 son nocturnas → 7 h + 1 h extra.</li>
+    <li><b>Tope semanal ordinario (reforma):</b> 48 h hasta dic 2026 · <b>46 h en 2027</b> · 44 h en 2028 · 42 h en 2029 · 40 h en 2030. Extra máx. por semana: 9 h (2027) · 10 h · 11 h · 12 h (2030).</li>
+    <li><b>Comida:</b> si se toma dentro de la unidad, cuenta como tiempo trabajado.</li>
+    <li><b>Horas extra:</b> se marcan con +N al final del turno y cuentan contra el tope semanal (aparece arriba del rol). Cada hora extra se paga doble.</li>
+    <li><b>Descanso:</b> cada colaborador debe tener al menos 1 día de descanso por semana.</li>
+    <li><b>Celda en rojo:</b> el mensaje de abajo dice qué corregir. El botón <b>Ajustar a ley</b> pasa lo que sobra a extra automáticamente.</li>
+    <li><b>Desde Excel:</b> copia Código o Nombre (y Puesto si lo tienes) + los 7 días, lunes a domingo, y usa <b>Pegar desde Excel</b>. La gente nueva se da de alta con código nuevo: revisa nombre y puesto.</li>
+    <li><b>Guardar rol</b> lo aplica de inmediato en el checador. Súbelo antes del lunes.</li>
+   </ul></details>
 
   <section id="v-checar" class="kiosk">
     <div>
@@ -146,7 +158,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
     <p class="note">Formato por día: <b>15:00-22:30</b> · con extra autorizada al final: <b>15:00-23:30 +1</b> · <b>DESCANSO</b>, <b>VAC</b>, <b>INC</b> o vacío. Al guardar, el checador lo aplica de inmediato.</p>
     <div class="tw rol"><table><thead><tr><th>Código</th><th>Nombre</th><th>Puesto</th><th>Lun</th><th>Mar</th><th>Mié</th><th>Jue</th><th>Vie</th><th>Sáb</th><th>Dom</th><th>Ord.</th><th>Extra</th><th></th></tr></thead><tbody id="rolBody"></tbody></table></div>
     <div class="errs" id="rolErr"></div>
-    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><button class="btn" id="rolPasteBtn" style="flex:none">Pegar desde Excel</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
+    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><button class="btn" id="rolPasteBtn" style="flex:none">Pegar desde Excel</button><button class="btn" id="rolFix" style="flex:none">Ajustar a ley</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
     <div class="card hide" id="pasteBox" style="margin-top:12px"><h3>Pegar desde Excel</h3><p class="note">Copia del Excel las columnas Código o Nombre y los 7 días (lunes a domingo) y pégalas aquí. Las filas se reconocen por código o por nombre.</p><textarea id="pasteTxt"></textarea><div class="act"><button class="btn pri" id="pasteApply" style="flex:none">Aplicar</button></div></div>
   </section>
 
@@ -271,12 +283,13 @@ function loadSem(){$('#semBody').innerHTML='<tr><td colspan="6">Cargando…</td>
 function parseDia(t){t=String(t||'').trim().toUpperCase();var m=t.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})(?:\s*\+\s*([\d.]+))?$/);
  if(!m){if(t===''||t==='-'||/^(DESCANSO|OFF|D|VAC.*|INC.*)$/.test(t))return {off:true};return {error:'Formato no válido'}}
  var i=+m[1]*60+ +m[2],f=+m[3]*60+ +m[4];if(f<=i)f+=1440;var e=+(m[5]||0),dur=(f-i)/60,o=dur-e,n=0;for(var x=i;x<f-e*60;x+=5){var h=x%1440;if(h>=1200||h<360)n+=5}
- var tp=n>=210?'nocturna':(n>0?'mixta':'diurna');if(o>MAXD[tp]+1e-9)return {error:'Jornada '+tp+': máx. '+MAXD[tp]+' h ordinarias',o:o,e:e};return {o:o,e:e}}
-function normCell(t){t=String(t||'').trim().toUpperCase();if(t==='OFF')return 'DESCANSO';
- var m=t.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?(\s*\+\s*[\d.]+)?$/);if(!m)return t;
- function h(H,M,ap){H=+H;if(ap==='PM'&&H<12)H+=12;if(ap==='AM'&&H===12)H=0;return pad2(H)+':'+(M||'00')}return h(m[1],m[2],m[3])+'-'+h(m[4],m[5],m[6])+(m[7]?' +'+m[7].replace(/[^\d.]/g,''):'')}
+ var tp=n>=210?'nocturna':(n>0?'mixta':'diurna');if(o>MAXD[tp]+1e-9){var fx=sugerir(t,e,o-MAXD[tp]);return {error:'Jornada '+tp+': máx. '+MAXD[tp]+' h ordinarias'+(fx?'. Usa "'+fx+'" o recorta el turno':''),fix:fx,o:o,e:e}}return {o:o,e:e}}
+function sugerir(t,e,exc){var base=t.replace(/\s*\+.*$/,'');for(var k=Math.ceil((exc-1e-9)*2)/2;k<=exc+3;k+=0.5){var f=base+' +'+(e+k);var r=parseDia(f);if(!r.error)return f}return ''}
+function normCell(t){t=String(t||'').trim().toUpperCase().replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s*HRS?\.?/g,'').replace(/\./g,':').replace(/\s+/g,' ');if(t==='OFF')return 'DESCANSO';
+ var m=t.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*(?:-|A |\s)\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?(\s*\+\s*[\d:]+)?$/);if(!m)return t;
+ function h(H,M,ap){H=+H;if(H===24)H=0;if(ap==='PM'&&H<12)H+=12;if(ap==='AM'&&H===12)H=0;return pad2(H)+':'+(M||'00')}return h(m[1],m[2],m[3])+'-'+h(m[4],m[5],m[6])+(m[7]?' +'+m[7].replace(/[^\d.]/g,''):'')}
 function drawRol(){if(!rol)return;var errs=[];
- $('#rolBody').innerHTML=rol.emps.map(function(e,ri){var o=0,x=0,des=0,cells=e.d.map(function(d,di){var s=parseDia(d);if(s.off)des++;else if(!s.error){o+=s.o;x+=s.e}if(s.error)errs.push(e.n+' · '+DIAS[di]+': '+s.error);return '<td><input data-r="'+ri+'" data-d="'+di+'" value="'+esc(d)+'" class="'+(s.error?'err':'')+'" aria-label="'+esc(e.n)+' '+DIAS[di]+'"></td>'}).join('');
+ $('#rolBody').innerHTML=rol.emps.map(function(e,ri){var o=0,x=0,des=0,cells=e.d.map(function(d,di){var s=parseDia(d);if(s.off)des++;else if(!s.error){o+=s.o;x+=s.e}if(s.error)errs.push(e.n+' · '+DIAS[di]+': '+s.error);return '<td><input data-r="'+ri+'" data-d="'+di+'" value="'+esc(d)+'" class="'+(s.error?'err':'')+'" title="'+esc(s.error||'')+'" aria-label="'+esc(e.n)+' '+DIAS[di]+'"></td>'}).join('');
   if(!des)errs.push(e.n+': falta día de descanso');if(o>rol.topeOrd+1e-9)errs.push(e.n+': '+o+' h ordinarias (tope '+rol.topeOrd+')');if(x>rol.topeExt+1e-9)errs.push(e.n+': '+x+' h extra (tope '+rol.topeExt+')');
   return '<tr><td class="n">'+esc(e.c)+'</td><td class="nm"><input data-r="'+ri+'" data-k="n" value="'+esc(e.n)+'" aria-label="Nombre"></td><td class="nm"><input data-r="'+ri+'" data-k="p" value="'+esc(e.p)+'" aria-label="Puesto"></td>'+cells+
    '<td class="n" style="color:'+(o>rol.topeOrd?'var(--bad)':'inherit')+'">'+o+'</td><td class="n" style="color:'+(x>rol.topeExt?'var(--bad)':'inherit')+'">'+x+'</td><td><button class="btn" data-del="'+ri+'" style="min-height:38px;padding:0 10px" aria-label="Quitar">×</button></td></tr>'}).join('');
@@ -284,13 +297,22 @@ function drawRol(){if(!rol)return;var errs=[];
 $('#rolBody').addEventListener('change',function(e){var t=e.target,r=t.getAttribute('data-r');if(r==null)return;var em=rol.emps[+r];if(t.getAttribute('data-k'))em[t.getAttribute('data-k')]=t.value;else em.d[+t.getAttribute('data-d')]=normCell(t.value);drawRol()});
 $('#rolBody').addEventListener('click',function(e){var d=e.target.getAttribute('data-del');if(d!=null){rol.emps.splice(+d,1);drawRol()}});
 function loadRol(){$('#rolBody').innerHTML='<tr><td colspan="13">Cargando…</td></tr>';
- run('getRol',ud(),lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){r.emps=r.emps.filter(function(e){return !/^PRUEBA/i.test(e.n||'')});rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
+ run('getRol',ud(),lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){r.emps=r.emps.filter(function(e){return !/^PRUEBA/i.test(e.n||'')});r.emps.forEach(function(e){e.d=e.d.map(normCell)});rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
 $('#rolLoad').onclick=loadRol;$('#rolLunes').onchange=loadRol;
 $('#rolAdd').onclick=function(){run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used))+1;rol.emps.push({c:String(n),n:'',p:'',a:'',d:['','','','','','','']});drawRol()}).catch(fail)};
 $('#rolPasteBtn').onclick=function(){$('#pasteBox').classList.toggle('hide')};
-$('#pasteApply').onclick=function(){var lines=$('#pasteTxt').value.split(/\r?\n/).filter(function(l){return l.trim()}),ok=0,miss=[];
- lines.forEach(function(l){var c=l.split('\t');var key=String(c[0]).trim().toUpperCase();var em=rol.emps.filter(function(e){return e.c===key||e.n.toUpperCase()===key})[0];if(!em){miss.push(c[0]);return}var d=c.slice(-7);if(d.length<7){miss.push(c[0]);return}em.d=d.map(normCell);ok++});
- drawRol();msg(ok+' filas aplicadas'+(miss.length?'. No reconocidas: '+miss.join(', '):'')+'. Revisa y guarda.')};
+$('#pasteApply').onclick=function(){var lines=$('#pasteTxt').value.split(/\r?\n/).filter(function(l){return l.trim()}),ok=0,miss=[],nuevos=[];
+ lines.forEach(function(l){var c=l.split('\t');var key=String(c[0]||'').trim();var K=key.toUpperCase();
+  if(!key||/^(C[OÓ]DIGO|NOMBRE|COLABORADOR|NO\.?)$/.test(K))return;
+  var d=c.slice(-7);if(d.length<7||c.length<8){miss.push(key);return}
+  var em=rol.emps.filter(function(e){return e.c===K||String(e.n||'').trim().toUpperCase()===K})[0];
+  if(!em){if(/^\d+$/.test(key)){miss.push(key);return}nuevos.push({n:key,p:c.length>=9?String(c[c.length-8]).trim():'',d:d.map(normCell)});return}
+  em.d=d.map(normCell);ok++});
+ function fin(altas){drawRol();msg(ok+' filas aplicadas'+(altas.length?'. Altas nuevas: '+altas.join(', ')+' (revisa nombre y puesto)':'')+(miss.length?'. No reconocidas: '+miss.join(', '):'')+'. Revisa y guarda.')}
+ if(!nuevos.length)return fin([]);
+ run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used));var altas=[];
+  nuevos.forEach(function(x){n++;rol.emps.push({c:String(n),n:x.n,p:x.p,a:'',d:x.d});altas.push(x.n+' ('+n+')')});fin(altas)}).catch(fail)};
+$('#rolFix').onclick=function(){if(!rol)return;var k=0;rol.emps.forEach(function(e){e.d=e.d.map(function(d){var s=parseDia(d);if(s.error&&s.fix){k++;return s.fix}return d})});drawRol();msg(k?k+' turnos ajustados a ley (lo que sobraba pasó a extra). Revisa el total de extra y guarda.':'No hay turnos que ajustar.')};
 $('#rolSave').onclick=function(){$('#rolSave').disabled=true;$('#rolSave').textContent='Guardando…';
  run('guardarRol',ud(),rol.lunes,rol.emps,clave).then(function(r){$('#rolSave').textContent='Guardar rol';if(!r.ok){$('#rolErr').innerHTML=r.errores.map(esc).join('<br>');return}msg(r.msg);loadRol()}).catch(function(e){$('#rolSave').textContent='Guardar rol';$('#rolSave').disabled=false;fail(e)})};
 
@@ -306,10 +328,11 @@ $('#exOk').onclick=function(){$('#exOk').disabled=true;run('autorizarExtra',ud()
 /* ---------- NAVEGACIÓN ---------- */
 function go(v){view=v;stopCam();[].forEach.call(document.querySelectorAll('.tab'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===v)});
  ['checar','login','hoy','semana','rol','extra'].forEach(function(x){$('#v-'+x).classList.add('hide')});
+ $('#recPiso').classList.add('hide');
  if(v==='checar'){$('#v-checar').classList.remove('hide');reset();return}
  if(!unit){msg('Elige una unidad.');return}
  if(!clave){$('#claveT').textContent=dep==='piso'?'Clave de gerente':'Clave de chef';$('#v-login').classList.remove('hide');$('#clave').focus();return}
- $('#v-'+v).classList.remove('hide');
+ $('#v-'+v).classList.remove('hide');$('#recPiso').classList.toggle('hide',dep!=='piso');
  if(v==='hoy'){if(!$('#dia').value)$('#dia').value=hoy();loadHoy()}
  if(v==='semana'){if(!$('#lunes').value)$('#lunes').value=lunesDe(hoy());loadSem()}
  if(v==='rol'){if(!$('#rolLunes').value)$('#rolLunes').value=addD(lunesDe(hoy()),dowNow()>=4?7:0);loadRol()}
