@@ -193,7 +193,7 @@ if(FIJA&&!DFIJO)DFIJO='cocina';   /* liga de unidad sin &d=piso = tablet de coci
 var dep=DFIJO||store('ilios-dep')||'cocina';
 function ud(){return unit+(dep==='piso'?'|piso':'')}
 var U={},geo=null,loc=null,unit=FIJA||store('ilios-unit'),code='',emp=null,photo=null,stream=null,clave='',chef=null,view='checar',busy=false,rol=null;
-var VERSION='2026-12-06d';
+var VERSION='2026-12-07a';
 (function(){try{fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION='([^']+)'/);if(m&&m[1]!==VERSION&&!sessionStorage.getItem('ilios-upd-'+m[1])){sessionStorage.setItem('ilios-upd-'+m[1],'1');var u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}})}catch(e){}})();
 var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],MAXD={diurna:8,mixta:7.5,nocturna:7};
 function pad2(n){return (n<10?'0':'')+n}
@@ -237,7 +237,11 @@ function startCam(){
  navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false}).then(function(s){clearTimeout(t);if(!emp||photo){s.getTracks().forEach(function(x){x.stop()});return}
   stream=s;var v=$('#vid');v.srcObject=s;v.classList.remove('hide');$('#snap').classList.remove('hide');st('Mira a la cámara y toca «Tomar foto»','mut');
   $('#snap').onclick=function(){if(!v.videoWidth)return;var S=240,c=document.createElement('canvas');c.width=c.height=S;var k=Math.min(v.videoWidth,v.videoHeight);c.getContext('2d').drawImage(v,(v.videoWidth-k)/2,(v.videoHeight-k)/2,k,k,0,0,S,S);setPhoto(c.toDataURL('image/jpeg',.7));stopCam();v.classList.add('hide');$('#snap').classList.add('hide');st('Foto tomada','ok')};
- }).catch(function(){clearTimeout(t);st('Sin permiso de cámara: da permiso al navegador para usar la cámara. Sin foto en vivo no se puede checar.','bad')});
+ }).catch(function(err){clearTimeout(t);var n=err&&err.name||'';
+  if(/script\.google/.test(location.host))return st('Estás en la liga vieja: ahí no funciona la cámara. Abre oscaroliver-alt.github.io/checador-ilios con la liga de tu unidad.','bad');
+  if(n==='NotReadableError'||n==='TrackStartError')return st('La cámara la está usando otra app. Ciérrala (cámara, WhatsApp, videollamada) y vuelve a poner tu código.','bad');
+  if(n==='NotFoundError')return st('Esta tablet no tiene cámara disponible.','bad');
+  st('Falta el permiso de cámara. Toca el ícono a la izquierda de la dirección (candado o ajustes) → Permisos → Cámara → Permitir. Luego recarga la página.','bad')});
 }
 function setPhoto(d){photo=d;var s=$('#shot');s.src=d;s.classList.remove('hide');canGo()}
 function canGo(){var g=$('#go');if(g)g.disabled=!(photo&&(geo&&geo.ok||!loc))}
