@@ -109,7 +109,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
 </div></header>
 <main>
   <div id="msg" class="alert hide"></div>
-  <details id="recPiso" class="card hide" open style="margin-bottom:14px;border-color:#c9a45c"><summary style="cursor:pointer;font-weight:600">Recordatorio para gerentes · rol de piso</summary>
+  <details id="recPiso" class="card hide" open style="margin-bottom:14px;border-color:#c9a45c"><summary style="cursor:pointer;font-weight:600" id="recT">Recordatorio · reglas del rol</summary>
    <ul style="margin:10px 0 0;padding-left:20px;line-height:1.55;font-size:15px">
     <li><b>Formato:</b> 18:00-01:00 · con extra al final: <b>18:00-02:00 +1</b> · DESCANSO, VAC, INC o vacío. Acepta 24:00 o 00:00 como medianoche.</li>
     <li><b>Máximo por día (ley):</b> diurna 8 h · mixta 7.5 h · <b>nocturna 7 h</b>. Es nocturna si 3.5 h o más caen entre 20:00 y 06:00. Ej.: 16:00-24:00 y 18:00-02:00 son nocturnas → 7 h + 1 h extra.</li>
@@ -332,7 +332,7 @@ function go(v){view=v;stopCam();[].forEach.call(document.querySelectorAll('.tab'
  if(v==='checar'){$('#v-checar').classList.remove('hide');reset();return}
  if(!unit){msg('Elige una unidad.');return}
  if(!clave){$('#claveT').textContent=dep==='piso'?'Clave de gerente':'Clave de chef';$('#v-login').classList.remove('hide');$('#clave').focus();return}
- $('#v-'+v).classList.remove('hide');$('#recPiso').classList.toggle('hide',dep!=='piso');
+ $('#v-'+v).classList.remove('hide');$('#recPiso').classList.remove('hide');$('#recT').textContent=dep==='piso'?'Recordatorio para gerentes · reglas del rol de piso':'Recordatorio para chefs · reglas del rol de cocina';
  if(v==='hoy'){if(!$('#dia').value)$('#dia').value=hoy();loadHoy()}
  if(v==='semana'){if(!$('#lunes').value)$('#lunes').value=lunesDe(hoy());loadSem()}
  if(v==='rol'){if(!$('#rolLunes').value)$('#rolLunes').value=addD(lunesDe(hoy()),dowNow()>=4?7:0);loadRol()}
