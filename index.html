@@ -158,7 +158,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
     <p class="note">Formato por día: <b>15:00-22:30</b> · con extra autorizada al final: <b>15:00-23:30 +1</b> · <b>DESCANSO</b>, <b>VAC</b>, <b>INC</b> o vacío. Al guardar, el checador lo aplica de inmediato.</p>
     <div class="tw rol"><table><thead><tr><th>Código</th><th>Nombre</th><th>Puesto</th><th>Lun</th><th>Mar</th><th>Mié</th><th>Jue</th><th>Vie</th><th>Sáb</th><th>Dom</th><th>Ord.</th><th>Extra</th><th></th></tr></thead><tbody id="rolBody"></tbody></table></div>
     <div class="errs" id="rolErr"></div>
-    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><label class="btn" style="flex:none;cursor:pointer">Subir Excel del rol<input type="file" id="xlsFile" accept=".xlsx,.xls" style="display:none"></label><button class="btn" id="rolFix" style="flex:none">Ajustar a ley</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
+    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><label class="btn" style="flex:none;cursor:pointer">Subir Excel del rol<input type="file" id="xlsFile" accept=".xlsx,.xls" style="display:none"></label><button class="btn" id="rolFix" style="flex:none">Ajustar a ley</button><button class="btn" id="rolPdf" style="flex:none">Descargar PDF</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
     
   </section>
 
@@ -193,7 +193,7 @@ if(FIJA&&!DFIJO)DFIJO='cocina';   /* liga de unidad sin &d=piso = tablet de coci
 var dep=DFIJO||store('ilios-dep')||'cocina';
 function ud(){return unit+(dep==='piso'?'|piso':'')}
 var U={},geo=null,loc=null,unit=FIJA||store('ilios-unit'),code='',emp=null,photo=null,stream=null,clave='',chef=null,view='checar',busy=false,rol=null;
-var VERSION='2026-12-06c';
+var VERSION='2026-12-06d';
 (function(){try{fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION='([^']+)'/);if(m&&m[1]!==VERSION&&!sessionStorage.getItem('ilios-upd-'+m[1])){sessionStorage.setItem('ilios-upd-'+m[1],'1');var u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}})}catch(e){}})();
 var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],MAXD={diurna:8,mixta:7.5,nocturna:7};
 function pad2(n){return (n<10?'0':'')+n}
@@ -336,6 +336,33 @@ $('#xlsFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(
   var filas=leerTabla(XLSX.utils.sheet_to_json(wb.Sheets[h],{header:1,raw:false,defval:''}));
   if(!filas||!filas.length)return msg('No encontré el rol en la hoja "'+h+'". El archivo debe tener encabezados NOMBRE, PUESTO y LUNES a DOMINGO.');aplicarFilas(filas,h)}catch(err){msg('No pude leer el archivo: '+err.message)}};fr.readAsArrayBuffer(f)})};
 $('#rolFix').onclick=function(){if(!rol)return;var k=0;rol.emps.forEach(function(e){e.d=e.d.map(function(d){var s=parseDia(d);if(s.error&&s.fix){k++;return s.fix}return d})});drawRol();msg(k?k+' turnos ajustados a ley (lo que sobraba pasó a extra). Revisa el total de extra y guarda.':'No hay turnos que ajustar.')};
+function cargaJS(src,cb){var sc=document.createElement('script');sc.src=src;sc.onload=cb;sc.onerror=function(){msg('No se pudo preparar el PDF. Revisa la conexión.')};document.head.appendChild(sc)}
+$('#rolPdf').onclick=function(){if(!rol)return msg('Primero carga el rol de la semana.');msg('Preparando PDF…');
+ var go2=function(){try{
+  var jsPDF=window.jspdf.jsPDF,doc=new jsPDF({orientation:'landscape',unit:'pt',format:'letter'});
+  var MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var fd=function(f){var d=new Date(f+'T12:00:00Z');return d.getUTCDate()+' '+MES[d.getUTCMonth()]};
+  var titulo=(U[unit]?U[unit].nombre:'ILIOS')+' · '+(dep==='piso'?'Piso':'Cocina');
+  var head=[['Cód.','Nombre','Puesto'].concat(DIAS.map(function(d,i){return d+' '+fd(addD(rol.lunes,i))})).concat(['Ord.','Extra'])];
+  var body=rol.emps.filter(function(e){return String(e.n||'').trim()}).map(function(e){var o=0,x=0;e.d.forEach(function(d){var p=parseDia(d);if(!p.off&&!p.error){o+=p.o;x+=p.e}});
+   return [e.c,e.n,e.p].concat(e.d.map(function(d){return d||'—'})).concat([String(Math.round(o*10)/10),x?String(Math.round(x*10)/10):'—'])});
+  var W=doc.internal.pageSize.getWidth();
+  doc.setFillColor(248,245,238);doc.rect(0,0,W,70,'F');doc.setDrawColor(166,134,72);doc.setLineWidth(1.2);doc.line(36,70,W-36,70);
+  doc.setTextColor(40,36,30);doc.setFont('times','bold');doc.setFontSize(22);doc.text('ILIOS',36,40);
+  doc.setFont('helvetica','normal');doc.setFontSize(12);doc.text(titulo+'  ·  Rol semanal del '+fd(rol.lunes)+' al '+fd(addD(rol.lunes,6))+' '+rol.lunes.slice(0,4),110,40);
+  doc.setFontSize(8.5);doc.setTextColor(110,100,85);doc.text('+N = horas extra autorizadas al final del turno (pago doble) · tope '+rol.topeOrd+' h ordinarias y '+rol.topeExt+' h extra por semana',110,56);
+  doc.autoTable({head:head,body:body,startY:84,margin:{left:24,right:24},theme:'grid',
+   styles:{font:'helvetica',fontSize:7.6,cellPadding:3,textColor:[40,36,30],lineColor:[225,218,203],lineWidth:0.5,valign:'middle'},
+   headStyles:{fillColor:[166,134,72],textColor:255,fontStyle:'bold',halign:'center'},
+   alternateRowStyles:{fillColor:[251,249,244]},
+   columnStyles:{0:{halign:'center',cellWidth:30},1:{cellWidth:86},2:{cellWidth:70},10:{halign:'center',cellWidth:30},11:{halign:'center',cellWidth:32}},
+   didParseCell:function(c){if(c.section==='body'&&c.column.index>=3&&c.column.index<=9){c.cell.styles.halign='center';var v=String(c.cell.raw||'');if(/DESCANSO|VAC|INC/.test(v)){c.cell.styles.textColor=[150,120,60];c.cell.styles.fontStyle='bold'}}}});
+  var y=doc.lastAutoTable.finalY+16;doc.setFontSize(8);doc.setTextColor(120,110,95);
+  doc.text((rol.fuente==='rol'?'Subido por '+rol.subio+' el '+rol.cargado:'Horario base (sin rol subido)')+' · Generado '+hoy(),24,Math.min(y,doc.internal.pageSize.getHeight()-20));
+  doc.save('Rol_'+titulo.replace(/[^A-Za-z0-9]+/g,'_')+'_'+rol.lunes+'.pdf');msg('PDF descargado.');
+ }catch(err){msg('No se pudo generar el PDF: '+err.message)}};
+ if(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable)return go2();
+ cargaJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',function(){cargaJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',go2)})};
 $('#rolSave').onclick=function(){rol.emps=rol.emps.filter(function(e){return String(e.n||'').trim()||e.d.some(function(x){return String(x||'').trim()})});$('#rolSave').disabled=true;$('#rolSave').textContent='Guardando…';
  run('guardarRol',ud(),rol.lunes,rol.emps,clave).then(function(r){$('#rolSave').textContent='Guardar rol';if(!r.ok){$('#rolErr').innerHTML=r.errores.map(esc).join('<br>');return}msg(r.msg);loadRol()}).catch(function(e){$('#rolSave').textContent='Guardar rol';$('#rolSave').disabled=false;fail(e)})};
 
