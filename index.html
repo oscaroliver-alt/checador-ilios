@@ -118,7 +118,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
     <li><b>Horas extra:</b> se marcan con +N al final del turno y cuentan contra el tope semanal (aparece arriba del rol). Cada hora extra se paga doble.</li>
     <li><b>Descanso:</b> cada colaborador debe tener al menos 1 día de descanso por semana.</li>
     <li><b>Celda en rojo:</b> el mensaje de abajo dice qué corregir. El botón <b>Ajustar a ley</b> pasa lo que sobra a extra automáticamente.</li>
-    <li><b>Desde Excel:</b> copia Código o Nombre (y Puesto si lo tienes) + los 7 días, lunes a domingo, y usa <b>Cargar desde Excel</b>. La gente nueva se da de alta con código nuevo: revisa nombre y puesto.</li>
+    <li><b>Excel:</b> usa <b>Subir Excel del rol</b> con el formato autorizado (NOMBRE, PUESTO, LUNES a DOMINGO). Toma la hoja de tu unidad y calcula las extras de los turnos con *.</li>
     <li><b>Guardar rol</b> lo aplica de inmediato en el checador. Súbelo antes del lunes.</li>
    </ul></details>
 
@@ -158,8 +158,8 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
     <p class="note">Formato por día: <b>15:00-22:30</b> · con extra autorizada al final: <b>15:00-23:30 +1</b> · <b>DESCANSO</b>, <b>VAC</b>, <b>INC</b> o vacío. Al guardar, el checador lo aplica de inmediato.</p>
     <div class="tw rol"><table><thead><tr><th>Código</th><th>Nombre</th><th>Puesto</th><th>Lun</th><th>Mar</th><th>Mié</th><th>Jue</th><th>Vie</th><th>Sáb</th><th>Dom</th><th>Ord.</th><th>Extra</th><th></th></tr></thead><tbody id="rolBody"></tbody></table></div>
     <div class="errs" id="rolErr"></div>
-    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><button class="btn" id="rolPasteBtn" style="flex:none">Cargar desde Excel</button><button class="btn" id="rolFix" style="flex:none">Ajustar a ley</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
-    <div class="card hide" id="pasteBox" style="margin-top:12px"><h3>Cargar desde Excel</h3><p class="note"><b>Opción 1:</b> sube el archivo de Excel (.xlsx o .csv). Debe tener una fila de encabezados con Nombre (o Código), Puesto y los días Lun a Dom.</p><div class="act"><label class="btn pri" style="flex:none;cursor:pointer">Subir archivo de Excel<input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" style="display:none"></label></div><p class="note" style="margin-top:14px"><b>Opción 2:</b> en Excel selecciona las filas (Nombre o Código, Puesto y los 7 días), cópialas y pégalas aquí.</p><textarea id="pasteTxt" placeholder="Pega aquí las filas copiadas del Excel"></textarea><div class="act"><button class="btn pri" id="pasteApply" style="flex:none">Aplicar lo pegado</button></div></div>
+    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><label class="btn" style="flex:none;cursor:pointer">Subir Excel del rol<input type="file" id="xlsFile" accept=".xlsx,.xls" style="display:none"></label><button class="btn" id="rolFix" style="flex:none">Ajustar a ley</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
+    
   </section>
 
   <section id="v-extra" class="hide">
@@ -284,7 +284,7 @@ function parseDia(t){t=String(t||'').trim().toUpperCase();var m=t.match(/^(\d{1,
  if(!m){if(t===''||t==='-'||/^(DESCANSO|OFF|D|VAC.*|INC.*)$/.test(t))return {off:true};return {error:'Formato no válido'}}
  var i=+m[1]*60+ +m[2],f=+m[3]*60+ +m[4];if(f<=i)f+=1440;var e=+(m[5]||0),dur=(f-i)/60,o=dur-e,n=0;for(var x=i;x<f-e*60;x+=5){var h=x%1440;if(h>=1200||h<360)n+=5}
  var tp=n>=210?'nocturna':(n>0?'mixta':'diurna');if(o>MAXD[tp]+1e-9){var fx=sugerir(t,e,o-MAXD[tp]);return {error:'Jornada '+tp+': máx. '+MAXD[tp]+' h ordinarias'+(fx?'. Usa "'+fx+'" o recorta el turno':''),fix:fx,o:o,e:e}}return {o:o,e:e}}
-function sugerir(t,e,exc){var base=t.replace(/\s*\+.*$/,'');for(var k=Math.ceil((exc-1e-9)*2)/2;k<=exc+3;k+=0.5){var f=base+' +'+(e+k);var r=parseDia(f);if(!r.error)return f}return ''}
+function sugerir(t,e,exc){var base=t.replace(/\s*\+.*$/,'');for(var k=0.5;k<=exc+3;k+=0.5){var f=base+' +'+(e+k);var r=parseDia(f);if(!r.error)return f}return ''}
 function normCell(t){t=String(t||'').trim().toUpperCase().replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s*HRS?\.?/g,'').replace(/(\d{1,2})\.(\d{2})(?!\d)/g,'$1:$2').replace(/\s+/g,' ');if(t==='OFF')return 'DESCANSO';
  var m=t.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*(?:-|A |\s)\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?(\s*\+\s*[\d.]+)?$/);if(!m)return t;
  function h(H,M,ap){H=+H;if(H===24)H=0;if(ap==='PM'&&H<12)H+=12;if(ap==='AM'&&H===12)H=0;return pad2(H)+':'+(M||'00')}return h(m[1],m[2],m[3])+'-'+h(m[4],m[5],m[6])+(m[7]?' +'+m[7].replace(/[^\d.]/g,''):'')}
@@ -300,33 +300,33 @@ function loadRol(){$('#rolBody').innerHTML='<tr><td colspan="13">Cargando…</td
  run('getRol',ud(),lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){r.emps=r.emps.filter(function(e){return !/^PRUEBA/i.test(e.n||'')});r.emps.forEach(function(e){e.d=e.d.map(normCell)});rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
 $('#rolLoad').onclick=loadRol;$('#rolLunes').onchange=loadRol;
 $('#rolAdd').onclick=function(){run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used))+1;rol.emps.push({c:String(n),n:'',p:'',a:'',d:['','','','','','','']});drawRol()}).catch(fail)};
-$('#rolPasteBtn').onclick=function(){var b=$('#pasteBox');b.classList.toggle('hide');if(!b.classList.contains('hide'))b.scrollIntoView({behavior:'smooth',block:'center'})};
-function esTurno(x){x=normCell(x);var p=parseDia(x);return x!==''&&(!p.error||/^\d/.test(x))}
-function filasDeTabla(rows){/* rows: arreglo de arreglos de texto. Detecta encabezados Lun..Dom */
- var hi=-1,cols=null;for(var i=0;i<Math.min(rows.length,15);i++){var r=rows[i].map(function(x){return String(x||'').trim().toUpperCase()});
-  var dIdx=['LUN','MAR','MI','JUE','VIE','S','DOM'].map(function(k){for(var j=0;j<r.length;j++){if(r[j].indexOf(k==='S'?'SÁB':k)===0||(k==='S'&&r[j].indexOf('SAB')===0)||(k==='MI'&&r[j].indexOf('MIÉ')===0))return j}return -1});
-  if(dIdx.filter(function(x){return x>=0}).length>=6){hi=i;cols={d:dIdx,n:r.findIndex(function(x){return /NOMBRE|COLABORADOR/.test(x)}),c:r.findIndex(function(x){return /^C[OÓ]D/.test(x)}),p:r.findIndex(function(x){return /PUESTO|CARGO/.test(x)})};break}}
- if(!cols)return rows.map(function(r){var c=r.map(function(x){return String(x==null?'':x)});return {key:c[0],p:c.length>=9?c[c.length-8]:'',d:c.slice(-7),alt:''}});
- return rows.slice(hi+1).map(function(r){var g=function(j){return j>=0?String(r[j]==null?'':r[j]).trim():''};var code=g(cols.c),name=g(cols.n);
-  return {key:code||name,alt:code?name:'',p:g(cols.p),d:cols.d.map(g)}})}
-function aplicarFilas(filas){var ok=0,miss=[],nuevos=[];
- filas.forEach(function(f){var key=String(f.key||'').trim(),K=key.toUpperCase();if(!key)return;
-  if(f.d.length<7||!f.d.some(esTurno))return;  /* títulos, totales o filas sin horario */
-  var find=function(k){return rol.emps.filter(function(e){return e.c===k||String(e.n||'').trim().toUpperCase()===k})[0]};
-  var em=find(K)||(f.alt?find(String(f.alt).trim().toUpperCase()):null);
-  if(!em){if(/^\d+$/.test(key)&&!f.alt){miss.push(key);return}nuevos.push({n:f.alt||key,p:f.p||'',d:f.d.map(normCell)});return}
-  em.d=f.d.map(normCell);if(f.p&&!em.p)em.p=f.p;ok++});
- function fin(altas){drawRol();msg(ok+' colaboradores cargados'+(altas.length?'. Altas nuevas: '+altas.join(', ')+' (revisa nombre y puesto)':'')+(miss.length?'. Códigos no encontrados: '+miss.join(', '):'')+'. Revisa lo marcado en rojo y da Guardar rol.');$('#pasteBox').classList.add('hide');$('#rolErr').scrollIntoView({behavior:'smooth',block:'center'})}
- if(!ok&&!nuevos.length){msg('No encontré filas con horario. Revisa que el archivo tenga encabezados Lun a Dom o que copiaste Nombre + los 7 días.');return}
+
+function nk(x){return String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toUpperCase()}
+function celda(x){var t=nk(x);if(!t)return '';if(/DESCANSO|^OFF$|^D$/.test(t))return 'DESCANSO';if(/^VAC/.test(t))return 'VAC';if(/^INC/.test(t))return 'INC';
+ var m=t.match(/(\d{1,2})[:.](\d{2})\s*(?:-|–|—|→|A|\s)\s*(\d{1,2})[:.](\d{2})(?:\s*\+\s*([\d.]+))?/);if(!m)return normCell(t);
+ var c=normCell(m[1]+':'+m[2]+'-'+m[3]+':'+m[4]+(m[5]?' +'+m[5]:''));var p=parseDia(c);return p.error&&p.fix?p.fix:c}
+function hojaDeUnidad(wb){var u=nk(unit).toLowerCase(),key={cabos:'CABOS',cancun:'CANCUN',playa:'PLAYA',tulum:'TULUM'}[u]||nk(unit);
+ var hs=wb.SheetNames.filter(function(n){return nk(n).indexOf(key)>=0});if(hs.length>1){var pz=hs.filter(function(n){return (nk(n).indexOf('PISO')>=0)===(dep==='piso')});if(pz.length)hs=pz}
+ return hs[0]||wb.SheetNames.filter(function(n){return !/REGLA/i.test(n)})[0]||wb.SheetNames[0]}
+function leerTabla(rows){var hi=-1,cols=null;
+ for(var i=0;i<Math.min(rows.length,20);i++){var r=rows[i].map(nk);var f=function(re){for(var j=0;j<r.length;j++)if(re.test(r[j]))return j;return -1};
+  var d=[/^LUN/,/^MAR/,/^MIE/,/^JUE/,/^VIE/,/^SAB/,/^DOM/].map(f);if(d.every(function(x){return x>=0})){hi=i;cols={d:d,n:f(/NOMBRE|COLABORADOR/),c:f(/^COD/),p:f(/PUESTO|CARGO/)};break}}
+ if(!cols)return null;
+ return rows.slice(hi+1).map(function(r){var g=function(j){return j>=0?String(r[j]==null?'':r[j]).trim():''};return {c:g(cols.c),n:g(cols.n),p:g(cols.p),d:cols.d.map(function(j){return celda(g(j))})}})
+  .filter(function(f){return (f.c||f.n)&&f.d.some(function(x){return x})})}
+function aplicarFilas(filas,hoja){var ok=0,nuevos=[];
+ filas.forEach(function(f){var em=rol.emps.filter(function(e){return (f.c&&e.c===f.c)||(f.n&&nk(e.n)===nk(f.n))})[0];
+  if(!em&&f.n){var fn=nk(f.n),cand=rol.emps.filter(function(e){var en=nk(e.n);return en&&(en.indexOf(fn+' ')===0||fn.indexOf(en+' ')===0)});if(cand.length===1)em=cand[0]}
+  if(!em){nuevos.push(f);return}em.d=f.d;if(f.p&&!em.p)em.p=f.p;ok++});
+ function fin(altas){drawRol();msg('Hoja "'+hoja+'": '+ok+' colaboradores cargados'+(altas.length?'. Altas nuevas: '+altas.join(', '):'')+'. Revisa y da Guardar rol.')}
  if(!nuevos.length)return fin([]);
  run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used));var altas=[];
   nuevos.forEach(function(x){n++;rol.emps.push({c:String(n),n:x.n,p:x.p,a:'',d:x.d});altas.push(x.n+' ('+n+')')});fin(altas)}).catch(fail)}
-$('#pasteApply').onclick=function(){if(!rol)return msg('Primero carga el rol de la semana.');
- var rows=$('#pasteTxt').value.split(/\r?\n/).filter(function(l){return l.trim()}).map(function(l){return l.split('\t')});aplicarFilas(filasDeTabla(rows))};
-function cargaXLSX(cb){if(window.XLSX)return cb();var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=cb;sc.onerror=function(){msg('No se pudo cargar el lector de Excel. Usa la opción de copiar y pegar.')};document.head.appendChild(sc)}
+function cargaXLSX(cb){if(window.XLSX)return cb();var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=cb;sc.onerror=function(){msg('No se pudo abrir el lector de Excel. Revisa la conexión e intenta de nuevo.')};document.head.appendChild(sc)}
 $('#xlsFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;if(!rol)return msg('Primero carga el rol de la semana.');msg('Leyendo '+f.name+'…');
- cargaXLSX(function(){var fr=new FileReader();fr.onload=function(){try{var wb=XLSX.read(new Uint8Array(fr.result),{type:'array'});var ws=wb.Sheets[wb.SheetNames[0]];
-  var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});aplicarFilas(filasDeTabla(rows))}catch(err){msg('No pude leer el archivo: '+err.message)}};fr.readAsArrayBuffer(f)})};
+ cargaXLSX(function(){var fr=new FileReader();fr.onload=function(){try{var wb=XLSX.read(new Uint8Array(fr.result),{type:'array'});var h=hojaDeUnidad(wb);
+  var filas=leerTabla(XLSX.utils.sheet_to_json(wb.Sheets[h],{header:1,raw:false,defval:''}));
+  if(!filas||!filas.length)return msg('No encontré el rol en la hoja "'+h+'". El archivo debe tener encabezados NOMBRE, PUESTO y LUNES a DOMINGO.');aplicarFilas(filas,h)}catch(err){msg('No pude leer el archivo: '+err.message)}};fr.readAsArrayBuffer(f)})};
 $('#rolFix').onclick=function(){if(!rol)return;var k=0;rol.emps.forEach(function(e){e.d=e.d.map(function(d){var s=parseDia(d);if(s.error&&s.fix){k++;return s.fix}return d})});drawRol();msg(k?k+' turnos ajustados a ley (lo que sobraba pasó a extra). Revisa el total de extra y guarda.':'No hay turnos que ajustar.')};
 $('#rolSave').onclick=function(){rol.emps=rol.emps.filter(function(e){return String(e.n||'').trim()||e.d.some(function(x){return String(x||'').trim()})});$('#rolSave').disabled=true;$('#rolSave').textContent='Guardando…';
  run('guardarRol',ud(),rol.lunes,rol.emps,clave).then(function(r){$('#rolSave').textContent='Guardar rol';if(!r.ok){$('#rolErr').innerHTML=r.errores.map(esc).join('<br>');return}msg(r.msg);loadRol()}).catch(function(e){$('#rolSave').textContent='Guardar rol';$('#rolSave').disabled=false;fail(e)})};
