@@ -285,8 +285,8 @@ function parseDia(t){t=String(t||'').trim().toUpperCase();var m=t.match(/^(\d{1,
  var i=+m[1]*60+ +m[2],f=+m[3]*60+ +m[4];if(f<=i)f+=1440;var e=+(m[5]||0),dur=(f-i)/60,o=dur-e,n=0;for(var x=i;x<f-e*60;x+=5){var h=x%1440;if(h>=1200||h<360)n+=5}
  var tp=n>=210?'nocturna':(n>0?'mixta':'diurna');if(o>MAXD[tp]+1e-9){var fx=sugerir(t,e,o-MAXD[tp]);return {error:'Jornada '+tp+': máx. '+MAXD[tp]+' h ordinarias'+(fx?'. Usa "'+fx+'" o recorta el turno':''),fix:fx,o:o,e:e}}return {o:o,e:e}}
 function sugerir(t,e,exc){var base=t.replace(/\s*\+.*$/,'');for(var k=Math.ceil((exc-1e-9)*2)/2;k<=exc+3;k+=0.5){var f=base+' +'+(e+k);var r=parseDia(f);if(!r.error)return f}return ''}
-function normCell(t){t=String(t||'').trim().toUpperCase().replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s*HRS?\.?/g,'').replace(/\./g,':').replace(/\s+/g,' ');if(t==='OFF')return 'DESCANSO';
- var m=t.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*(?:-|A |\s)\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?(\s*\+\s*[\d:]+)?$/);if(!m)return t;
+function normCell(t){t=String(t||'').trim().toUpperCase().replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s*HRS?\.?/g,'').replace(/(\d{1,2})\.(\d{2})(?!\d)/g,'$1:$2').replace(/\s+/g,' ');if(t==='OFF')return 'DESCANSO';
+ var m=t.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*(?:-|A |\s)\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?(\s*\+\s*[\d.]+)?$/);if(!m)return t;
  function h(H,M,ap){H=+H;if(H===24)H=0;if(ap==='PM'&&H<12)H+=12;if(ap==='AM'&&H===12)H=0;return pad2(H)+':'+(M||'00')}return h(m[1],m[2],m[3])+'-'+h(m[4],m[5],m[6])+(m[7]?' +'+m[7].replace(/[^\d.]/g,''):'')}
 function drawRol(){if(!rol)return;var errs=[];
  $('#rolBody').innerHTML=rol.emps.map(function(e,ri){var o=0,x=0,des=0,cells=e.d.map(function(d,di){var s=parseDia(d);if(s.off)des++;else if(!s.error){o+=s.o;x+=s.e}if(s.error)errs.push(e.n+' · '+DIAS[di]+': '+s.error);return '<td><input data-r="'+ri+'" data-d="'+di+'" value="'+esc(d)+'" class="'+(s.error?'err':'')+'" title="'+esc(s.error||'')+'" aria-label="'+esc(e.n)+' '+DIAS[di]+'"></td>'}).join('');
@@ -313,7 +313,7 @@ $('#pasteApply').onclick=function(){var lines=$('#pasteTxt').value.split(/\r?\n/
  run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used));var altas=[];
   nuevos.forEach(function(x){n++;rol.emps.push({c:String(n),n:x.n,p:x.p,a:'',d:x.d});altas.push(x.n+' ('+n+')')});fin(altas)}).catch(fail)};
 $('#rolFix').onclick=function(){if(!rol)return;var k=0;rol.emps.forEach(function(e){e.d=e.d.map(function(d){var s=parseDia(d);if(s.error&&s.fix){k++;return s.fix}return d})});drawRol();msg(k?k+' turnos ajustados a ley (lo que sobraba pasó a extra). Revisa el total de extra y guarda.':'No hay turnos que ajustar.')};
-$('#rolSave').onclick=function(){$('#rolSave').disabled=true;$('#rolSave').textContent='Guardando…';
+$('#rolSave').onclick=function(){rol.emps=rol.emps.filter(function(e){return String(e.n||'').trim()||e.d.some(function(x){return String(x||'').trim()})});$('#rolSave').disabled=true;$('#rolSave').textContent='Guardando…';
  run('guardarRol',ud(),rol.lunes,rol.emps,clave).then(function(r){$('#rolSave').textContent='Guardar rol';if(!r.ok){$('#rolErr').innerHTML=r.errores.map(esc).join('<br>');return}msg(r.msg);loadRol()}).catch(function(e){$('#rolSave').textContent='Guardar rol';$('#rolSave').disabled=false;fail(e)})};
 
 /* ---------- HORAS EXTRA ---------- */
