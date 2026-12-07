@@ -193,7 +193,7 @@ if(FIJA&&!DFIJO)DFIJO='cocina';   /* liga de unidad sin &d=piso = tablet de coci
 var dep=DFIJO||store('ilios-dep')||'cocina';
 function ud(){return unit+(dep==='piso'?'|piso':'')}
 var U={},geo=null,loc=null,unit=FIJA||store('ilios-unit'),code='',emp=null,photo=null,stream=null,clave='',chef=null,view='checar',busy=false,rol=null;
-var VERSION='2026-12-06b';
+var VERSION='2026-12-06c';
 (function(){try{fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION='([^']+)'/);if(m&&m[1]!==VERSION&&!sessionStorage.getItem('ilios-upd-'+m[1])){sessionStorage.setItem('ilios-upd-'+m[1],'1');var u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}})}catch(e){}})();
 var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],MAXD={diurna:8,mixta:7.5,nocturna:7};
 function pad2(n){return (n<10?'0':'')+n}
@@ -321,11 +321,11 @@ function leerTabla(rows){var hi=-1,cols=null;
   var d=[/^LUN/,/^MAR/,/^MIE/,/^JUE/,/^VIE/,/^SAB/,/^DOM/].map(f);if(d.every(function(x){return x>=0})){hi=i;cols={d:d,n:f(/NOMBRE|COLABORADOR/),c:f(/^COD/),p:f(/PUESTO|CARGO/)};break}}
  if(!cols)return null;
  return rows.slice(hi+1).map(function(r){var g=function(j){return j>=0?String(r[j]==null?'':r[j]).trim():''};return {c:g(cols.c),n:g(cols.n),p:g(cols.p),raw:cols.d.map(g),d:cols.d.map(function(j){return celda(g(j))})}})
-  .filter(function(f){var k=nk(f.n||f.c);if(/^(FECHA|FECHAS|DIA|DIAS|SEMANA|PUESTO|NOMBRE|TOTAL|TOTALES)$/.test(k))return false;if(f.raw.filter(esFecha).length>=3)return false;return (f.c||f.n)&&f.d.some(function(x){return x})})}
+  .filter(function(f){var k=nk(f.n||f.c);if(/FECHA|^DIAS?$|SEMANA|^PUESTO$|^NOMBRE$|^TOTAL/.test(k)||/^\d+$/.test(nk(f.n)))return false;if(f.raw.filter(esFecha).length>=3)return false;return (f.c||f.n)&&f.d.some(function(x){return x})})}
 function aplicarFilas(filas,hoja){var ok=0,nuevos=[];
  filas.forEach(function(f){var em=rol.emps.filter(function(e){return (f.c&&e.c===f.c)||(f.n&&nk(e.n)===nk(f.n))})[0];
   if(!em&&f.n){var fn=nk(f.n),cand=rol.emps.filter(function(e){var en=nk(e.n);return en&&(en.indexOf(fn+' ')===0||fn.indexOf(en+' ')===0)});if(cand.length===1)em=cand[0]}
-  if(!em){nuevos.push(f);return}em.d=f.d;if(f.p&&!em.p)em.p=f.p;ok++});
+  if(!em){if(f.n&&f.d.some(function(x){var p=parseDia(x);return x&&!p.off&&!p.error}))nuevos.push(f);return}em.d=f.d;if(f.p&&!em.p)em.p=f.p;ok++});
  function fin(altas){drawRol();msg('Hoja "'+hoja+'": '+ok+' colaboradores cargados'+(altas.length?'. Altas nuevas: '+altas.join(', '):'')+'. Revisa y da Guardar rol.')}
  if(!nuevos.length)return fin([]);
  run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used));var altas=[];
