@@ -289,7 +289,7 @@ function normCell(t){t=String(t||'').trim().toUpperCase().replace(/[\u2010-\u201
  var m=t.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*(?:-|A |\s)\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?(\s*\+\s*[\d.]+)?$/);if(!m)return t;
  function h(H,M,ap){H=+H;if(H===24)H=0;if(ap==='PM'&&H<12)H+=12;if(ap==='AM'&&H===12)H=0;return pad2(H)+':'+(M||'00')}return h(m[1],m[2],m[3])+'-'+h(m[4],m[5],m[6])+(m[7]?' +'+m[7].replace(/[^\d.]/g,''):'')}
 function drawRol(){if(!rol)return;var errs=[];
- $('#rolBody').innerHTML=rol.emps.map(function(e,ri){var o=0,x=0,des=0,cells=e.d.map(function(d,di){var s=parseDia(d);if(s.off)des++;else if(!s.error){o+=s.o;x+=s.e}if(s.error)errs.push(e.n+' · '+DIAS[di]+': '+s.error);return '<td><input data-r="'+ri+'" data-d="'+di+'" value="'+esc(d)+'" class="'+(s.error?'err':'')+'" title="'+esc(s.error||'')+'" aria-label="'+esc(e.n)+' '+DIAS[di]+'"></td>'}).join('');
+ $('#rolBody').innerHTML=rol.emps.map(function(e,ri){var o=0,x=0,des=0,cells=e.d.map(function(d,di){var s=parseDia(d);if(s.off)des++;else if(!s.error){o+=s.o;x+=s.e}if(s.error)errs.push(e.n+' · '+DIAS[di]+': '+s.error+(s.fix?'':' (dice "'+d+'")'));return '<td><input data-r="'+ri+'" data-d="'+di+'" value="'+esc(d)+'" class="'+(s.error?'err':'')+'" title="'+esc(s.error||'')+'" aria-label="'+esc(e.n)+' '+DIAS[di]+'"></td>'}).join('');
   if(!des)errs.push(e.n+': falta día de descanso');if(o>rol.topeOrd+1e-9)errs.push(e.n+': '+o+' h ordinarias (tope '+rol.topeOrd+')');if(x>rol.topeExt+1e-9)errs.push(e.n+': '+x+' h extra (tope '+rol.topeExt+')');
   return '<tr><td class="n">'+esc(e.c)+'</td><td class="nm"><input data-r="'+ri+'" data-k="n" value="'+esc(e.n)+'" aria-label="Nombre"></td><td class="nm"><input data-r="'+ri+'" data-k="p" value="'+esc(e.p)+'" aria-label="Puesto"></td>'+cells+
    '<td class="n" style="color:'+(o>rol.topeOrd?'var(--bad)':'inherit')+'">'+o+'</td><td class="n" style="color:'+(x>rol.topeExt?'var(--bad)':'inherit')+'">'+x+'</td><td><button class="btn" data-del="'+ri+'" style="min-height:38px;padding:0 10px" aria-label="Quitar">×</button></td></tr>'}).join('');
@@ -302,9 +302,15 @@ $('#rolLoad').onclick=loadRol;$('#rolLunes').onchange=loadRol;
 $('#rolAdd').onclick=function(){run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used))+1;rol.emps.push({c:String(n),n:'',p:'',a:'',d:['','','','','','','']});drawRol()}).catch(fail)};
 
 function nk(x){return String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toUpperCase()}
-function celda(x){var t=nk(x);if(!t)return '';if(/DESCANSO|^OFF$|^D$/.test(t))return 'DESCANSO';if(/^VAC/.test(t))return 'VAC';if(/^INC/.test(t))return 'INC';
- var m=t.match(/(\d{1,2})[:.](\d{2})\s*(?:-|–|—|→|A|\s)\s*(\d{1,2})[:.](\d{2})(?:\s*\+\s*([\d.]+))?/);if(!m)return normCell(t);
- var c=normCell(m[1]+':'+m[2]+'-'+m[3]+':'+m[4]+(m[5]?' +'+m[5]:''));var p=parseDia(c);return p.error&&p.fix?p.fix:c}
+function esFecha(x){var t=nk(x);return /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(t)||/^\d{1,2}[\-.]\d{1,2}[\-.]\d{2,4}$/.test(t)||/^\d{4}-\d{2}-\d{2}/.test(t)||/^\d{1,2}[\s\-\/]*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)/.test(t)||/^\d{5}$/.test(t)}
+function hm(H,M,ap){H=+H;M=M||'00';if(ap){ap=ap.replace(/\./g,'');if(ap[0]==='P'&&H<12)H+=12;if(ap[0]==='A'&&H===12)H=0}if(H===24)H=0;return pad2(H)+':'+M}
+function celda(x){var t=nk(x);if(!t)return '';if(/DESCANSO|^OFF$|^D$|^DESC/.test(t))return 'DESCANSO';if(/^VAC/.test(t))return 'VAC';if(/^INC/.test(t))return 'INC';
+ var SEP='\\s*(?:-|\u2013|\u2014|\u2192|>|A|AL|\\s)\\s*',EX='(?:\\s*\\+\\s*([\\d.]+))?';
+ var m=t.match(new RegExp('(\\d{1,2})[:.](\\d{2})\\s*(AM|PM|A\\.M\\.|P\\.M\\.)?'+SEP+'(\\d{1,2})[:.](\\d{2})\\s*(AM|PM|A\\.M\\.|P\\.M\\.)?'+EX));
+ if(!m){var m2=t.match(new RegExp('(\\d{1,2})\\s*(AM|PM|A\\.M\\.|P\\.M\\.|HRS?|H)?'+SEP+'(\\d{1,2})\\s*(AM|PM|A\\.M\\.|P\\.M\\.|HRS?|H)?'+EX));
+  if(m2){var a1=/^[AP]/.test(m2[2]||'')?m2[2]:'',a2=/^[AP]/.test(m2[4]||'')?m2[4]:'';if(a2&&!a1)a1=a2;m=[0,m2[1],'00',a1,m2[3],'00',a2,m2[5]]}}
+ if(!m)return t;
+ var c=hm(m[1],m[2],m[3])+'-'+hm(m[4],m[5],m[6])+(m[7]?' +'+m[7]:'');var p=parseDia(c);return p.error&&p.fix?p.fix:c}
 function hojaDeUnidad(wb){var u=nk(unit).toLowerCase(),key={cabos:'CABOS',cancun:'CANCUN',playa:'PLAYA',tulum:'TULUM'}[u]||nk(unit);
  var hs=wb.SheetNames.filter(function(n){return nk(n).indexOf(key)>=0});if(hs.length>1){var pz=hs.filter(function(n){return (nk(n).indexOf('PISO')>=0)===(dep==='piso')});if(pz.length)hs=pz}
  return hs[0]||wb.SheetNames.filter(function(n){return !/REGLA/i.test(n)})[0]||wb.SheetNames[0]}
@@ -312,8 +318,8 @@ function leerTabla(rows){var hi=-1,cols=null;
  for(var i=0;i<Math.min(rows.length,20);i++){var r=rows[i].map(nk);var f=function(re){for(var j=0;j<r.length;j++)if(re.test(r[j]))return j;return -1};
   var d=[/^LUN/,/^MAR/,/^MIE/,/^JUE/,/^VIE/,/^SAB/,/^DOM/].map(f);if(d.every(function(x){return x>=0})){hi=i;cols={d:d,n:f(/NOMBRE|COLABORADOR/),c:f(/^COD/),p:f(/PUESTO|CARGO/)};break}}
  if(!cols)return null;
- return rows.slice(hi+1).map(function(r){var g=function(j){return j>=0?String(r[j]==null?'':r[j]).trim():''};return {c:g(cols.c),n:g(cols.n),p:g(cols.p),d:cols.d.map(function(j){return celda(g(j))})}})
-  .filter(function(f){return (f.c||f.n)&&f.d.some(function(x){return x})})}
+ return rows.slice(hi+1).map(function(r){var g=function(j){return j>=0?String(r[j]==null?'':r[j]).trim():''};return {c:g(cols.c),n:g(cols.n),p:g(cols.p),raw:cols.d.map(g),d:cols.d.map(function(j){return celda(g(j))})}})
+  .filter(function(f){var k=nk(f.n||f.c);if(/^(FECHA|FECHAS|DIA|DIAS|SEMANA|PUESTO|NOMBRE|TOTAL|TOTALES)$/.test(k))return false;if(f.raw.filter(esFecha).length>=3)return false;return (f.c||f.n)&&f.d.some(function(x){return x})})}
 function aplicarFilas(filas,hoja){var ok=0,nuevos=[];
  filas.forEach(function(f){var em=rol.emps.filter(function(e){return (f.c&&e.c===f.c)||(f.n&&nk(e.n)===nk(f.n))})[0];
   if(!em&&f.n){var fn=nk(f.n),cand=rol.emps.filter(function(e){var en=nk(e.n);return en&&(en.indexOf(fn+' ')===0||fn.indexOf(en+' ')===0)});if(cand.length===1)em=cand[0]}
