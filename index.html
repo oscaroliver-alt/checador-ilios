@@ -118,7 +118,7 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
     <li><b>Horas extra:</b> se marcan con +N al final del turno y cuentan contra el tope semanal (aparece arriba del rol). Cada hora extra se paga doble.</li>
     <li><b>Descanso:</b> cada colaborador debe tener al menos 1 día de descanso por semana.</li>
     <li><b>Celda en rojo:</b> el mensaje de abajo dice qué corregir. El botón <b>Ajustar a ley</b> pasa lo que sobra a extra automáticamente.</li>
-    <li><b>Desde Excel:</b> copia Código o Nombre (y Puesto si lo tienes) + los 7 días, lunes a domingo, y usa <b>Pegar desde Excel</b>. La gente nueva se da de alta con código nuevo: revisa nombre y puesto.</li>
+    <li><b>Desde Excel:</b> copia Código o Nombre (y Puesto si lo tienes) + los 7 días, lunes a domingo, y usa <b>Cargar desde Excel</b>. La gente nueva se da de alta con código nuevo: revisa nombre y puesto.</li>
     <li><b>Guardar rol</b> lo aplica de inmediato en el checador. Súbelo antes del lunes.</li>
    </ul></details>
 
@@ -158,8 +158,8 @@ textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid var(--l
     <p class="note">Formato por día: <b>15:00-22:30</b> · con extra autorizada al final: <b>15:00-23:30 +1</b> · <b>DESCANSO</b>, <b>VAC</b>, <b>INC</b> o vacío. Al guardar, el checador lo aplica de inmediato.</p>
     <div class="tw rol"><table><thead><tr><th>Código</th><th>Nombre</th><th>Puesto</th><th>Lun</th><th>Mar</th><th>Mié</th><th>Jue</th><th>Vie</th><th>Sáb</th><th>Dom</th><th>Ord.</th><th>Extra</th><th></th></tr></thead><tbody id="rolBody"></tbody></table></div>
     <div class="errs" id="rolErr"></div>
-    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><button class="btn" id="rolPasteBtn" style="flex:none">Pegar desde Excel</button><button class="btn" id="rolFix" style="flex:none">Ajustar a ley</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
-    <div class="card hide" id="pasteBox" style="margin-top:12px"><h3>Pegar desde Excel</h3><p class="note">Copia del Excel las columnas Código o Nombre y los 7 días (lunes a domingo) y pégalas aquí. Las filas se reconocen por código o por nombre.</p><textarea id="pasteTxt"></textarea><div class="act"><button class="btn pri" id="pasteApply" style="flex:none">Aplicar</button></div></div>
+    <div class="act" style="margin-top:12px"><button class="btn" id="rolAdd" style="flex:none">Agregar colaborador</button><button class="btn" id="rolPasteBtn" style="flex:none">Cargar desde Excel</button><button class="btn" id="rolFix" style="flex:none">Ajustar a ley</button><button class="btn pri" id="rolSave">Guardar rol</button></div>
+    <div class="card hide" id="pasteBox" style="margin-top:12px"><h3>Cargar desde Excel</h3><p class="note"><b>Opción 1:</b> sube el archivo de Excel (.xlsx o .csv). Debe tener una fila de encabezados con Nombre (o Código), Puesto y los días Lun a Dom.</p><div class="act"><label class="btn pri" style="flex:none;cursor:pointer">Subir archivo de Excel<input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" style="display:none"></label></div><p class="note" style="margin-top:14px"><b>Opción 2:</b> en Excel selecciona las filas (Nombre o Código, Puesto y los 7 días), cópialas y pégalas aquí.</p><textarea id="pasteTxt" placeholder="Pega aquí las filas copiadas del Excel"></textarea><div class="act"><button class="btn pri" id="pasteApply" style="flex:none">Aplicar lo pegado</button></div></div>
   </section>
 
   <section id="v-extra" class="hide">
@@ -300,18 +300,33 @@ function loadRol(){$('#rolBody').innerHTML='<tr><td colspan="13">Cargando…</td
  run('getRol',ud(),lunesDe($('#rolLunes').value||hoy()),clave).then(function(r){r.emps=r.emps.filter(function(e){return !/^PRUEBA/i.test(e.n||'')});r.emps.forEach(function(e){e.d=e.d.map(normCell)});rol=r;$('#rolLunes').value=r.lunes;$('#rolInfo').textContent=(r.fuente==='rol'?'Subido por '+r.subio+' el '+r.cargado:'Sin rol subido: se muestra el horario base')+' · tope '+r.topeOrd+' h ordinarias y '+r.topeExt+' h extra';drawRol()}).catch(fail)}
 $('#rolLoad').onclick=loadRol;$('#rolLunes').onchange=loadRol;
 $('#rolAdd').onclick=function(){run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used))+1;rol.emps.push({c:String(n),n:'',p:'',a:'',d:['','','','','','','']});drawRol()}).catch(fail)};
-$('#rolPasteBtn').onclick=function(){$('#pasteBox').classList.toggle('hide')};
-$('#pasteApply').onclick=function(){var lines=$('#pasteTxt').value.split(/\r?\n/).filter(function(l){return l.trim()}),ok=0,miss=[],nuevos=[];
- lines.forEach(function(l){var c=l.split('\t');var key=String(c[0]||'').trim();var K=key.toUpperCase();
-  if(!key||/^(C[OÓ]DIGO|NOMBRE|COLABORADOR|NO\.?)$/.test(K))return;
-  var d=c.slice(-7);if(d.length<7||c.length<8){miss.push(key);return}
-  var em=rol.emps.filter(function(e){return e.c===K||String(e.n||'').trim().toUpperCase()===K})[0];
-  if(!em){if(/^\d+$/.test(key)){miss.push(key);return}nuevos.push({n:key,p:c.length>=9?String(c[c.length-8]).trim():'',d:d.map(normCell)});return}
-  em.d=d.map(normCell);ok++});
- function fin(altas){drawRol();msg(ok+' filas aplicadas'+(altas.length?'. Altas nuevas: '+altas.join(', ')+' (revisa nombre y puesto)':'')+(miss.length?'. No reconocidas: '+miss.join(', '):'')+'. Revisa y guarda.')}
+$('#rolPasteBtn').onclick=function(){var b=$('#pasteBox');b.classList.toggle('hide');if(!b.classList.contains('hide'))b.scrollIntoView({behavior:'smooth',block:'center'})};
+function esTurno(x){x=normCell(x);var p=parseDia(x);return x!==''&&(!p.error||/^\d/.test(x))}
+function filasDeTabla(rows){/* rows: arreglo de arreglos de texto. Detecta encabezados Lun..Dom */
+ var hi=-1,cols=null;for(var i=0;i<Math.min(rows.length,15);i++){var r=rows[i].map(function(x){return String(x||'').trim().toUpperCase()});
+  var dIdx=['LUN','MAR','MI','JUE','VIE','S','DOM'].map(function(k){for(var j=0;j<r.length;j++){if(r[j].indexOf(k==='S'?'SÁB':k)===0||(k==='S'&&r[j].indexOf('SAB')===0)||(k==='MI'&&r[j].indexOf('MIÉ')===0))return j}return -1});
+  if(dIdx.filter(function(x){return x>=0}).length>=6){hi=i;cols={d:dIdx,n:r.findIndex(function(x){return /NOMBRE|COLABORADOR/.test(x)}),c:r.findIndex(function(x){return /^C[OÓ]D/.test(x)}),p:r.findIndex(function(x){return /PUESTO|CARGO/.test(x)})};break}}
+ if(!cols)return rows.map(function(r){var c=r.map(function(x){return String(x==null?'':x)});return {key:c[0],p:c.length>=9?c[c.length-8]:'',d:c.slice(-7),alt:''}});
+ return rows.slice(hi+1).map(function(r){var g=function(j){return j>=0?String(r[j]==null?'':r[j]).trim():''};var code=g(cols.c),name=g(cols.n);
+  return {key:code||name,alt:code?name:'',p:g(cols.p),d:cols.d.map(g)}})}
+function aplicarFilas(filas){var ok=0,miss=[],nuevos=[];
+ filas.forEach(function(f){var key=String(f.key||'').trim(),K=key.toUpperCase();if(!key)return;
+  if(f.d.length<7||!f.d.some(esTurno))return;  /* títulos, totales o filas sin horario */
+  var find=function(k){return rol.emps.filter(function(e){return e.c===k||String(e.n||'').trim().toUpperCase()===k})[0]};
+  var em=find(K)||(f.alt?find(String(f.alt).trim().toUpperCase()):null);
+  if(!em){if(/^\d+$/.test(key)&&!f.alt){miss.push(key);return}nuevos.push({n:f.alt||key,p:f.p||'',d:f.d.map(normCell)});return}
+  em.d=f.d.map(normCell);if(f.p&&!em.p)em.p=f.p;ok++});
+ function fin(altas){drawRol();msg(ok+' colaboradores cargados'+(altas.length?'. Altas nuevas: '+altas.join(', ')+' (revisa nombre y puesto)':'')+(miss.length?'. Códigos no encontrados: '+miss.join(', '):'')+'. Revisa lo marcado en rojo y da Guardar rol.');$('#pasteBox').classList.add('hide');$('#rolErr').scrollIntoView({behavior:'smooth',block:'center'})}
+ if(!ok&&!nuevos.length){msg('No encontré filas con horario. Revisa que el archivo tenga encabezados Lun a Dom o que copiaste Nombre + los 7 días.');return}
  if(!nuevos.length)return fin([]);
  run('siguienteCodigo',ud(),clave).then(function(c){var used=rol.emps.map(function(e){return +e.c});var n=Math.max.apply(null,[+c-1].concat(used));var altas=[];
-  nuevos.forEach(function(x){n++;rol.emps.push({c:String(n),n:x.n,p:x.p,a:'',d:x.d});altas.push(x.n+' ('+n+')')});fin(altas)}).catch(fail)};
+  nuevos.forEach(function(x){n++;rol.emps.push({c:String(n),n:x.n,p:x.p,a:'',d:x.d});altas.push(x.n+' ('+n+')')});fin(altas)}).catch(fail)}
+$('#pasteApply').onclick=function(){if(!rol)return msg('Primero carga el rol de la semana.');
+ var rows=$('#pasteTxt').value.split(/\r?\n/).filter(function(l){return l.trim()}).map(function(l){return l.split('\t')});aplicarFilas(filasDeTabla(rows))};
+function cargaXLSX(cb){if(window.XLSX)return cb();var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=cb;sc.onerror=function(){msg('No se pudo cargar el lector de Excel. Usa la opción de copiar y pegar.')};document.head.appendChild(sc)}
+$('#xlsFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;if(!rol)return msg('Primero carga el rol de la semana.');msg('Leyendo '+f.name+'…');
+ cargaXLSX(function(){var fr=new FileReader();fr.onload=function(){try{var wb=XLSX.read(new Uint8Array(fr.result),{type:'array'});var ws=wb.Sheets[wb.SheetNames[0]];
+  var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});aplicarFilas(filasDeTabla(rows))}catch(err){msg('No pude leer el archivo: '+err.message)}};fr.readAsArrayBuffer(f)})};
 $('#rolFix').onclick=function(){if(!rol)return;var k=0;rol.emps.forEach(function(e){e.d=e.d.map(function(d){var s=parseDia(d);if(s.error&&s.fix){k++;return s.fix}return d})});drawRol();msg(k?k+' turnos ajustados a ley (lo que sobraba pasó a extra). Revisa el total de extra y guarda.':'No hay turnos que ajustar.')};
 $('#rolSave').onclick=function(){rol.emps=rol.emps.filter(function(e){return String(e.n||'').trim()||e.d.some(function(x){return String(x||'').trim()})});$('#rolSave').disabled=true;$('#rolSave').textContent='Guardando…';
  run('guardarRol',ud(),rol.lunes,rol.emps,clave).then(function(r){$('#rolSave').textContent='Guardar rol';if(!r.ok){$('#rolErr').innerHTML=r.errores.map(esc).join('<br>');return}msg(r.msg);loadRol()}).catch(function(e){$('#rolSave').textContent='Guardar rol';$('#rolSave').disabled=false;fail(e)})};
