@@ -193,6 +193,8 @@ if(FIJA&&!DFIJO)DFIJO='cocina';   /* liga de unidad sin &d=piso = tablet de coci
 var dep=DFIJO||store('ilios-dep')||'cocina';
 function ud(){return unit+(dep==='piso'?'|piso':'')}
 var U={},geo=null,loc=null,unit=FIJA||store('ilios-unit'),code='',emp=null,photo=null,stream=null,clave='',chef=null,view='checar',busy=false,rol=null;
+var VERSION='2026-12-06b';
+(function(){try{fetch(location.pathname+'?ver='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION='([^']+)'/);if(m&&m[1]!==VERSION&&!sessionStorage.getItem('ilios-upd-'+m[1])){sessionStorage.setItem('ilios-upd-'+m[1],'1');var u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}})}catch(e){}})();
 var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],MAXD={diurna:8,mixta:7.5,nocturna:7};
 function pad2(n){return (n<10?'0':'')+n}
 function msg(t){var m=$('#msg');m.textContent=t||'';m.classList.toggle('hide',!t)}
